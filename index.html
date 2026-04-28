@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tailor Delivery Pro</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
+<style>
+body { font-family: 'Inter', sans-serif; }
+
+.glass {
+    background: rgba(255,255,255,0.12);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.2);
+}
+
+.card-hover:hover {
+    transform: translateY(-5px);
+    transition: 0.3s;
+}
+</style>
+</head>
+
+<body class="bg-gradient-to-br from-indigo-600 via-purple-600 to-blue-600 min-h-screen text-white">
+
+<div class="max-w-6xl mx-auto p-4">
+
+<!-- HEADER -->
+<div class="flex justify-between items-center mb-6">
+    <h1 class="text-3xl font-bold flex items-center gap-3">
+        <i class="fas fa-cut"></i>Ganapathi Fashion Design Boutique Tailor Delivery
+    </h1>
+
+    <input id="searchInput" placeholder="Search customer..."
+        class="p-2 rounded-xl text-black w-64">
+</div>
+
+<!-- DATE FILTER -->
+<div class="glass p-4 rounded-xl mb-6 flex gap-3 items-center">
+    <input type="date" id="dateFilter" class="p-2 rounded-xl text-black">
+    <button onclick="clearDateFilter()" class="bg-red-500 px-3 py-2 rounded-xl">Clear</button>
+</div>
+<!-- DASHBOARD CARDS -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+
+    <div class="glass p-4 rounded-xl text-center">
+        <i class="fas fa-box"></i>
+        <p>Pending</p>
+        <p id="pendingCount" class="text-xl font-bold">0</p>
+    </div>
+
+    <div class="glass p-4 rounded-xl text-center">
+        <i class="fas fa-check-circle text-green-400"></i>
+        <p>Delivered</p>
+        <p id="deliveredCount" class="text-xl font-bold">0</p>
+    </div>
+
+   
+
+    <div class="glass p-4 rounded-xl text-center">
+        <i class="fas fa-users text-blue-300"></i>
+        <p>Customers</p>
+        <p id="customerCount" class="text-xl font-bold">0</p>
+    </div>
+
+</div>
+<!-- LIST VIEW -->
+<div class="grid md:grid-cols-2 gap-6 mb-6">
+
+    <!-- PENDING LIST -->
+    <div class="glass p-4 rounded-xl">
+        <h3 class="font-bold mb-3 text-yellow-300">Pending List</h3>
+        <ul id="pendingList" class="space-y-2 text-sm"></ul>
+    </div>
+
+    <!-- DELIVERED LIST -->
+    <div class="glass p-4 rounded-xl">
+        <h3 class="font-bold mb-3 text-green-300"> Delivered List</h3>
+        <ul id="deliveredList" class="space-y-2 text-sm"></ul>
+    </div>
+
+</div>
+<!-- FORM -->
+<div class="glass p-6 rounded-2xl mb-8">
+
+<form id="orderForm" class="grid md:grid-cols-2 gap-4">
+
+<input type="text" id="billNumber" placeholder="Bill Number" required class="p-3 rounded-xl text-black">
+<input type="text" id="customerName" placeholder="Customer Name" required class="p-3 rounded-xl text-black">
+<input type="text" id="phoneNumber" placeholder="Phone Number" required class="p-3 rounded-xl text-black">
+<input type="text" id="deliveryAddress" placeholder="Address" required class="p-3 rounded-xl text-black">
+<input type="date" id="deliveryDate" required class="p-3 rounded-xl text-black">
+
+<select id="clothType" class="p-3 rounded-xl text-black">
+<option>Princess Cut Blouse</option>
+<option>Padded Blouse</option>
+<option>Deep Back Blouse</option>
+<option>Katori Blouse</option>
+<option>Bridal Blouse</option>
+<option>Customized Design Blouses</option>
+</select>
+
+<select id="status" class="p-3 rounded-xl text-black">
+<option value="a">Pending</option>
+<option value="d">Delivered</option>
+</select>
+
+<button class="md:col-span-2 bg-green-500 p-3 rounded-xl font-bold">
+Save Order
+</button>
+
+</form>
+</div>
+
+<!-- ACTIVE ORDERS -->
+<h2 class="text-xl font-bold mb-3"> Active Orders</h2>
+<div id="orders" class="grid md:grid-cols-2 gap-4 mb-10"></div>
+
+<!-- DELIVERED HISTORY -->
+<h2 class="text-xl font-bold mb-3"> Delivered History</h2>
+<div id="deliveredSection" class="grid md:grid-cols-2 gap-4"></div>
+
+</div>
+
+<script>
+
+async function loadOrders() {
+    const res = await fetch('/get_orders');
+    let data = await res.json();
+
+    const search = searchInput.value.toLowerCase();
+    const dateFilter = document.getElementById('dateFilter').value;
+
+    const activeContainer = document.getElementById('orders');
+    const deliveredContainer = document.getElementById('deliveredSection');
+
+    // ✅ NEW LIST ELEMENTS
+    const pendingList = document.getElementById('pendingList');
+    const deliveredList = document.getElementById('deliveredList');
+
+    activeContainer.innerHTML = '';
+    deliveredContainer.innerHTML = '';
+    pendingList.innerHTML = '';
+    deliveredList.innerHTML = '';
+
+    // ✅ DASHBOARD VARIABLES
+    let pending = 0, delivered = 0, today = 0;
+    let customers = new Set();
+    const todayDate = new Date().toISOString().split('T')[0];
+
+    data.forEach(order => {
+
+        // SEARCH FILTER
+        if (search && !order.customerName.toLowerCase().includes(search)) return;
+
+        // DATE FILTER
+        if (dateFilter && order.deliveryDate !== dateFilter) return;
+
+        const isDelivered = (order.status === "d" || order.status === "Delivered");
+
+        // ✅ DASHBOARD LOGIC
+        customers.add(order.customerName);
+
+        if (isDelivered) delivered++;
+        else pending++;
+
+        if (order.deliveryDate === todayDate) today++;
+
+        // ✅ CARD UI (UNCHANGED)
+        const card = `
+        <div class="glass p-5 rounded-2xl card-hover">
+
+            <div class="flex justify-between mb-2">
+                <h3 class="font-bold">${order.billNumber}</h3>
+                <span class="${isDelivered ? 'bg-green-500' : 'bg-yellow-500'} px-3 py-1 rounded-full text-sm">
+                    ${isDelivered ? 'Delivered' : 'Pending'}
+                </span>
+            </div>
+
+            <p><i class="fas fa-user"></i> ${order.customerName}</p>
+            <p><i class="fas fa-phone"></i> ${order.phoneNumber}</p>
+            <p><i class="fas fa-location-dot"></i> ${order.deliveryAddress}</p>
+            <p><i class="fas fa-calendar"></i> ${order.deliveryDate}</p>
+	    
+            <p><i class="fas fa-shirt"></i> ${order.clothType || "Not specified"}</p>
+
+           ${isDelivered ? 
+    `<p class="text-green-300 mt-2">
+        <i class="fas fa-check-circle"></i> Delivered on: ${new Date().toISOString().split('T')[0]}
+    </p>
+
+    <div class="mt-3 flex gap-2">
+        <button onclick="deleteOrder(${order.id})"
+            class="bg-red-500 px-3 py-1 rounded">
+            Delete
+        </button>
+    </div>`
+: `
+            <div class="mt-3 flex gap-2">
+                <button onclick="markDelivered(${order.id})"
+                    class="bg-green-500 px-3 py-1 rounded">
+                    Delivered
+                </button>
+
+                <button onclick="deleteOrder(${order.id})"
+                    class="bg-red-500 px-3 py-1 rounded">
+                    Delete
+                </button>
+            </div>`}
+
+        </div>
+        `;
+
+        // ✅ LIST VIEW ITEM
+        const listItem = `
+        <li class="flex justify-between bg-white/10 p-2 rounded-lg">
+            <span>${order.customerName}</span>
+            <span class="text-xs">${order.deliveryDate}</span>
+        </li>
+        `;
+
+        // SPLIT INTO SECTIONS
+        if (isDelivered) {
+            deliveredContainer.innerHTML += card;
+            deliveredList.innerHTML += listItem;   // ✅ LIST
+        } else {
+            activeContainer.innerHTML += card;
+            pendingList.innerHTML += listItem;     // ✅ LIST
+        }
+
+    });
+
+    // ✅ UPDATE DASHBOARD CARDS
+    document.getElementById('pendingCount').innerText = pending;
+    document.getElementById('deliveredCount').innerText = delivered;
+    document.getElementById('todayCount').innerText = today;
+    document.getElementById('customerCount').innerText = customers.size;
+}
+
+// CLEAR DATE
+function clearDateFilter() {
+    document.getElementById('dateFilter').value = '';
+    loadOrders();
+}
+
+// EVENTS
+searchInput.addEventListener('input', loadOrders);
+dateFilter.addEventListener('change', loadOrders);
+
+// ADD ORDER
+orderForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const order = {
+        billNumber: billNumber.value,
+        customerName: customerName.value,
+        phoneNumber: phoneNumber.value,
+        deliveryAddress: deliveryAddress.value,
+        deliveryDate: deliveryDate.value,
+        clothType: clothType.value,
+        status: status.value
+    };
+
+    await fetch('/add_order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(order)
+    });
+
+    loadOrders();
+    e.target.reset();
+});
+
+// DELETE
+async function deleteOrder(id) {
+    await fetch(`/delete_order/${id}`, { method: 'DELETE' });
+    loadOrders();
+}
+
+// MARK DELIVERED
+async function markDelivered(id) {
+    await fetch(`/mark_delivered/${id}`, { method: 'PUT' });
+    loadOrders();
+}
+
+// LOAD
+loadOrders();
+
+</script>
+</body>
+</html>
